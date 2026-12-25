@@ -7,14 +7,25 @@ node_modules/
 .expo/
 dist/
 web-build/
+expo-env.d.ts
 
-# Native
+# Native (as pastas android/ e ios/ são geradas pelo Expo a partir do app.json)
+/android/
+/ios/
+*.apk
+*.aab
+
 *.orig.*
+
+# Chaves de assinatura do app: nunca vão para o GitHub
+*.keystore
 *.jks
 *.p8
 *.p12
 *.key
+*.pem
 *.mobileprovision
+credentials.json
 
 # Metro
 .metro-health-check*
@@ -24,12 +35,19 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# sistema e editor
 .DS_Store
-*.pem
+Thumbs.db
+.vscode/
+.idea/
 
-# local env files
-.env*.local
+# zips baixados
+*.zip
+
+# endereço da IA e outras configurações deste PC (só o modelo .env.example vai)
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo

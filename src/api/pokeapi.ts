@@ -1,4 +1,6 @@
 import axios from 'axios';
+import dex from '../data/pokedex.json';
+import sprites from '../data/sprites.json';
 
 const http = axios.create({ baseURL: 'https://pokeapi.co/api/v2', timeout: 15000 });
 
@@ -14,14 +16,47 @@ export interface Pokemon {
   image: string; // arte grande (detalhe)
   types: string[];
   speciesUrl: string;
+  description?: string; // já vem pronta nos Pokémon que estão dentro do app
   height: number; // metros
   weight: number; // kg
   abilities: string[];
   stats: Stat[];
 }
 
-// Cache em memória: reabrir o catálogo ou escanear o mesmo Pokémon não refaz requisições.
+// A Pokédex nacional inteira vai dentro do app (gerada por scripts/gerar_pokedex.py): a lista, a pesquisa e a ficha
+// não dependem da internet. Só a arte grande é baixada, na primeira vez que aparece.
+const ARTWORK = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork';
+const STATS = ['hp', 'attack', 'defense', 'special-attack', 'special-defense', 'speed'];
+type Row = [name: string, types: number[], height: number, weight: number, abilities: number[], stats: number[], description: string];
+
+/** Todos os Pokémon, na ordem do número. */
+export const POKEDEX: readonly Pokemon[] = (dex.rows as unknown as Row[]).map(([name, types, height, weight, abilities, stats, description], i) => ({
+  id: i + 1,
+  name,
+  thumb: `data:image/webp;base64,${sprites[i]}`,
+  image: `${ARTWORK}/${i + 1}.png`,
+  types: types.map((t) => dex.types[t]),
+  speciesUrl: `https://pokeapi.co/api/v2/pokemon-species/${i + 1}/`,
+  description,
+  height: height / 10,
+  weight: weight / 10,
+  abilities: abilities.map((a) => dex.abilities[a]),
+  stats: stats.map((value, k) => ({ name: STATS[k], value })),
+}));
+
+/** O mesmo Pokémon o dia inteiro, e outro bem diferente no dia seguinte. */
+export function pokemonOfTheDay(): Pokemon {
+  const now = new Date();
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  return POKEDEX[(day * 397) % POKEDEX.length];
+}
+
+// Por nome e por número. As formas alternativas ("charizard-mega-x") entram aqui quando são baixadas da PokeAPI.
 const pokemonCache = new Map<string, Pokemon>();
+for (const p of POKEDEX) {
+  pokemonCache.set(p.name, p);
+  pokemonCache.set(String(p.id), p);
+}
 const descriptionCache = new Map<string, string>();
 
 /** "mr-mime" -> "Mr Mime" */
@@ -62,7 +97,15 @@ export async function getPokemon(nameOrId: string | number): Promise<Pokemon> {
   return p;
 }
 
-/** Busca exata por nome ou número; devolve null se não existir. */
+/** Explica por que a ficha não abriu: nome desconhecido (404) ou falha de internet. */
+export function describeSheetError(slug: string, e: unknown): string {
+  if (axios.isAxiosError(e) && e.response?.status === 404) {
+    return `A IA respondeu "${slug}", mas esse nome não existe na PokeAPI.`;
+  }
+  return `Não consegui carregar a ficha de ${prettyName(slug)}. Verifique a internet.`;
+}
+
+/** Busca exata por nome ou número, também entre as formas alternativas; devolve null se não existir. */
 export async function findPokemon(query: string): Promise<Pokemon | null> {
   try {
     return await getPokemon(query.replace('#', ''));
@@ -71,14 +114,32 @@ export async function findPokemon(query: string): Promise<Pokemon | null> {
   }
 }
 
-/** 1 requisição para a lista + 1 por Pokémon. */
-export async function getPokemonPage(offset: number, limit = 20): Promise<Pokemon[]> {
-  const { data } = await http.get('/pokemon', { params: { offset, limit } });
-  return Promise.all(data.results.map((r: { name: string }) => getPokemon(r.name)));
+/** Ignora maiúsculas, acentos, espaços e pontuação: "Mr. Mime", "mr mime" e "mr-mime" dão no mesmo. */
+export function searchKey(text: string): string {
+  return text
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/♀/g, 'f')
+    .replace(/♂/g, 'm')
+    .replace(/[^a-z0-9]/g, '');
 }
 
-/** Descrição só é buscada quando o usuário abre o card (a PokeAPI não tem português; usamos inglês). */
+const KEYS = POKEDEX.map((p) => searchKey(p.name));
+
+/** Pesquisa na Pokédex inteira por número ou pedaço do nome. Quem começa com o texto vem primeiro. */
+export function searchPokemon(query: string): readonly Pokemon[] {
+  const q = searchKey(query);
+  if (!q) return POKEDEX;
+  const number = /^\d+$/.test(q) ? POKEDEX[Number(q) - 1] : undefined;
+  if (number) return [number];
+  const starts = POKEDEX.filter((_, i) => KEYS[i].startsWith(q));
+  const contains = POKEDEX.filter((_, i) => !KEYS[i].startsWith(q) && KEYS[i].includes(q));
+  return [...starts, ...contains];
+}
+
+/** Só as formas alternativas precisam baixar a descrição (a PokeAPI não tem português; usamos inglês). */
 export async function getDescription(p: Pokemon): Promise<string> {
+  if (p.description) return p.description;
   const hit = descriptionCache.get(p.speciesUrl);
   if (hit !== undefined) return hit;
   const { data } = await axios.get(p.speciesUrl, { timeout: 15000 });

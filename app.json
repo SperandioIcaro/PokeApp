@@ -2,7 +2,7 @@
   "expo": {
     "name": "PokeApp",
     "slug": "pokeapp",
-    "version": "2.0.0",
+    "version": "2.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -10,10 +10,19 @@
       "supportsTablet": false
     },
     "android": {
+      "package": "com.sperandioicaro.pokeapp",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFFFFF"
-      }
+        "backgroundImage": "./assets/adaptive-icon-bg.png",
+        "monochromeImage": "./assets/adaptive-icon-mono.png",
+        "backgroundColor": "#16895C"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -22,10 +31,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/logo.png",
-          "imageWidth": 260,
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 150,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#050706"
         }
       ],
       [
@@ -39,12 +48,19 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Permitir que o $(PRODUCT_NAME) acesse suas fotos para identificar Pokémon."
+          "photosPermission": "Permitir que o $(PRODUCT_NAME) acesse suas fotos para identificar Pokémon.",
+          "microphonePermission": false
         }
       ],
       "expo-status-bar",
       "expo-font",
       "expo-image"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d2c9178c-fd26-4f03-ab3c-182d028081c9"
+      }
+    },
+    "owner": "ihcaraio"
   }
 }

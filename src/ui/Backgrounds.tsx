@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
+import { useAccent } from '../settings';
 import { colors } from '../theme';
 
 interface BoxProps {
@@ -33,8 +34,9 @@ interface StripesProps extends BoxProps {
   width?: number; // espessura da listra
 }
 
-/** Fundo verde com listras diagonais, como a lista da Pokédex de Unova. */
-export function Stripes({ children, style, base = colors.greenBg, stripe = colors.greenStripe, gap = 52, width = 16 }: StripesProps) {
+/** Fundo na cor de destaque com listras diagonais, como a lista da Pokédex de Unova. */
+export function Stripes({ children, style, base, stripe, gap = 52, width = 16 }: StripesProps) {
+  const accent = useAccent();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout;
@@ -47,10 +49,10 @@ export function Stripes({ children, style, base = colors.greenBg, stripe = color
   }, [size.w, size.h, gap]);
 
   return (
-    <View style={[{ overflow: 'hidden', backgroundColor: base }, style]} onLayout={onLayout}>
+    <View style={[{ overflow: 'hidden', backgroundColor: base ?? accent.bg }, style]} onLayout={onLayout}>
       <Svg style={StyleSheet.absoluteFill} width={size.w} height={size.h} pointerEvents="none">
         {lines.map((l) => (
-          <Line key={l.key} x1={l.x} y1={size.h} x2={l.x + size.h} y2={0} stroke={stripe} strokeWidth={width} />
+          <Line key={l.key} x1={l.x} y1={size.h} x2={l.x + size.h} y2={0} stroke={stripe ?? accent.stripe} strokeWidth={width} />
         ))}
       </Svg>
       {children}

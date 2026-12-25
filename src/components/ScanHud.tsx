@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { createStyles, useAccent } from '../settings';
 import { colors } from '../theme';
 import { Txt } from '../ui/Txt';
+import { Box, centerBox, inside, Size, viewOnScreen, WHOLE } from '../vision/framing';
+import { Outline } from '../vision/outline';
+import ScanOutline from './ScanOutline';
 
 export type HudPhase = 'searching' | 'locking' | 'capturing' | 'offline';
 
@@ -11,44 +15,41 @@ interface Props {
   total: number; // análises necessárias para disparar
   auto: boolean;
   flash: number; // muda a cada foto, para disparar o "flash"
-  width: number; // medidas da área da câmera (para centralizar o quadro)
-  height: number;
+  screen: Size; // medidas da área da câmera
+  crop: Box | null; // onde a IA achou o Pokémon, em 0..1 da parte da imagem que ela viu
+  outline: Outline | null; // contorno dele, nas mesmas medidas
 }
 
-/** Camada animada sobre a câmera: quadro com cantos pulsando, linha de varredura e painel de status. */
-export default function ScanHud({ phase, streak, total, auto, flash, width, height }: Props) {
-  // quadro quadrado, centralizado por medidas reais (não depende de centralização por flex)
-  const FRAME = Math.round(Math.max(190, Math.min(300, Math.min(width, height) * 0.72)));
-  const CORNER = Math.round(FRAME * 0.14);
-  const frameLeft = Math.round((width - FRAME) / 2);
-  const frameTop = Math.round((height - FRAME) / 2);
-  const scan = useRef(new Animated.Value(0)).current;
+const FOLLOW_MS = 260; // tempo para a mira chegar no Pokémon
+
+/** Camada animada sobre a câmera: mira que acompanha o Pokémon, contorno dele e painel de status. */
+export default function ScanHud({ phase, streak, total, auto, flash, screen, crop, outline }: Props) {
+  const s = useStyles();
+  const accent = useAccent();
+  const view = viewOnScreen(screen);
+  const shown = screen.width > 0 && screen.height > 0;
+  const center = shown ? centerBox({ width: view.w, height: view.h }) : WHOLE;
+  const frame = inside(view, crop ?? center);
+  const corner = Math.round(Math.min(frame.w, frame.h) * 0.14);
   const pulse = useRef(new Animated.Value(0)).current;
   const flashV = useRef(new Animated.Value(0)).current;
   const [dots, setDots] = useState(0);
+  const moving = useFrame(frame);
 
   useEffect(() => {
-    const sweep = Animated.loop(
-      Animated.sequence([
-        Animated.timing(scan, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(scan, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]),
-    );
     const beat = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 550, useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 0, duration: 550, useNativeDriver: true }),
       ]),
     );
-    sweep.start();
     beat.start();
     const id = setInterval(() => setDots((d) => (d + 1) % 4), 380);
     return () => {
-      sweep.stop();
       beat.stop();
       clearInterval(id);
     };
-  }, [scan, pulse]);
+  }, [pulse]);
 
   useEffect(() => {
     if (flash === 0) return;
@@ -58,20 +59,21 @@ export default function ScanHud({ phase, streak, total, auto, flash, width, heig
     ]).start();
   }, [flash, flashV]);
 
-  const color = phase === 'locking' ? colors.amber : phase === 'capturing' ? '#FFFFFF' : phase === 'offline' ? colors.red : colors.green;
+  const color = phase === 'locking' ? colors.amber : phase === 'capturing' ? '#FFFFFF' : phase === 'offline' ? colors.red : accent.main;
   const message = !auto
-    ? 'MODO MANUAL: TOQUE NA POKéBOLA'
+    ? 'APONTE PARA O POKéMON E TOQUE NA POKéBOLA'
     : phase === 'offline'
       ? 'SEM RESPOSTA DA IA. TENTANDO DE NOVO'
       : phase === 'capturing'
         ? 'POKéMON DETECTADO! CAPTURANDO'
         : phase === 'locking'
           ? 'POSSÍVEL POKéMON! MANTENHA A IMAGEM'
-          : 'PROCURANDO POKéMON';
+          : crop
+            ? 'ACHEI! VENDO QUAL É'
+            : 'APONTE PARA O POKéMON';
   const animateDots = auto && phase !== 'capturing';
 
-  const lineY = scan.interpolate({ inputRange: [0, 1], outputRange: [0, FRAME - 4] });
-  const cornerOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] });
+  const cornerOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: outline ? [0.2, 0.35] : [0.5, 1] }); // o contorno vira o destaque
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -90,19 +92,23 @@ export default function ScanHud({ phase, streak, total, auto, flash, width, heig
         )}
       </View>
 
-      {/* quadro de mira */}
-      {width > 0 && height > 0 && (
-        <View style={{ position: 'absolute', left: frameLeft, top: frameTop, width: FRAME, height: FRAME }}>
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: cornerOpacity }]}>
-            <View style={[s.corner, s.tl, { width: CORNER, height: CORNER, borderColor: color }]} />
-            <View style={[s.corner, s.tr, { width: CORNER, height: CORNER, borderColor: color }]} />
-            <View style={[s.corner, s.bl, { width: CORNER, height: CORNER, borderColor: color }]} />
-            <View style={[s.corner, s.br, { width: CORNER, height: CORNER, borderColor: color }]} />
-          </Animated.View>
-          {auto && phase !== 'offline' && (
-            <Animated.View style={[s.line, { backgroundColor: color, shadowColor: color, transform: [{ translateY: lineY }] }]} />
-          )}
+      {/* contorno animado: cobre a mesma parte da imagem que vai para a IA */}
+      {auto && phase !== 'offline' && shown && (
+        <View style={{ position: 'absolute', left: view.x, top: view.y, width: view.w, height: view.h }}>
+          <ScanOutline outline={outline} color={color} width={view.w} height={view.h} rest={center} />
         </View>
+      )}
+
+      {/* mira */}
+      {shown && (
+        <Animated.View style={[s.frame, moving]}>
+          {/* separado: a posição anima no JS e o brilho no lado nativo, e os dois não podem ficar na mesma View */}
+          <Animated.View style={[StyleSheet.absoluteFill, { opacity: cornerOpacity }]}>
+            {[s.tl, s.tr, s.bl, s.br].map((place, i) => (
+              <View key={i} style={[s.corner, place, { width: corner, height: corner, borderColor: color }]} />
+            ))}
+          </Animated.View>
+        </Animated.View>
       )}
 
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: flashV }]} />
@@ -110,8 +116,25 @@ export default function ScanHud({ phase, streak, total, auto, flash, width, heig
   );
 }
 
+/** Leva a mira de onde ela está na tela até `frame`, sem pulo. */
+function useFrame({ x, y, w, h }: Box) {
+  const left = useRef(new Animated.Value(x)).current;
+  const top = useRef(new Animated.Value(y)).current;
+  const width = useRef(new Animated.Value(w)).current;
+  const height = useRef(new Animated.Value(h)).current;
+  useEffect(() => {
+    const to = (value: Animated.Value, toValue: number) => Animated.timing(value, { toValue, duration: FOLLOW_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    const move = Animated.parallel([to(left, x), to(top, y), to(width, w), to(height, h)]);
+    move.start();
+    return () => move.stop();
+  }, [x, y, w, h, left, top, width, height]);
+  return { left, top, width, height };
+}
+
 /** Barra "indo e voltando" enquanto a IA analisa a foto final. */
 export function Indeterminate({ label }: { label: string }) {
+  const s = useStyles();
+  const accent = useAccent();
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(x, { toValue: 1, duration: 1100, easing: Easing.linear, useNativeDriver: true }));
@@ -121,7 +144,7 @@ export function Indeterminate({ label }: { label: string }) {
   const tx = x.interpolate({ inputRange: [0, 1], outputRange: [-90, 300] });
   return (
     <View style={s.ind}>
-      <Txt size={22} color={colors.green}>
+      <Txt size={22} color={accent.main}>
         {label}
       </Txt>
       <View style={s.indTrack}>
@@ -131,17 +154,19 @@ export function Indeterminate({ label }: { label: string }) {
   );
 }
 
-const s = StyleSheet.create({
-  status: { position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.78)', borderWidth: 2, borderColor: colors.green, paddingHorizontal: 10, paddingVertical: 6, gap: 6 },
-  segs: { flexDirection: 'row', gap: 6 },
-  seg: { flex: 1, height: 8, backgroundColor: 'rgba(255,255,255,0.18)' },
-  corner: { position: 'absolute' },
-  tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
-  tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
-  bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
-  br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 },
-  line: { position: 'absolute', left: 6, right: 6, top: 0, height: 3, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
-  ind: { gap: 6 },
-  indTrack: { height: 12, backgroundColor: colors.black, borderWidth: 2, borderColor: colors.green, overflow: 'hidden' },
-  indBar: { width: 90, height: '100%', backgroundColor: colors.green },
-});
+const useStyles = createStyles((accent) =>
+  StyleSheet.create({
+    status: { position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.78)', borderWidth: 2, borderColor: accent.main, paddingHorizontal: 10, paddingVertical: 6, gap: 6 },
+    segs: { flexDirection: 'row', gap: 6 },
+    seg: { flex: 1, height: 8, backgroundColor: 'rgba(255,255,255,0.18)' },
+    frame: { position: 'absolute' },
+    corner: { position: 'absolute' },
+    tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
+    tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
+    bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
+    br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 },
+    ind: { gap: 6 },
+    indTrack: { height: 12, backgroundColor: colors.black, borderWidth: 2, borderColor: accent.main, overflow: 'hidden' },
+    indBar: { width: 90, height: '100%', backgroundColor: accent.main },
+  }),
+);

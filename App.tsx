@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
+import { Camera } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,10 +8,15 @@ import { useFonts, VT323_400Regular } from '@expo-google-fonts/vt323';
 import TabBar, { TabKey } from './src/components/TabBar';
 import Catalog from './src/screens/Catalog';
 import Home from './src/screens/Home';
+import Loading from './src/screens/Loading';
 import Scan from './src/screens/Scan';
+import Settings from './src/screens/Settings';
+import { SettingsProvider } from './src/settings';
 import { colors } from './src/theme';
 
+// A tela do sistema (só a Pokébola, no app.json) fica até a de carregamento estar pronta para assumir o lugar dela.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+SplashScreen.setOptions({ duration: 150 });
 
 function Shell() {
   const insets = useSafeAreaInsets();
@@ -40,8 +46,10 @@ function Shell() {
         {tab === 'home' && <Home onNavigate={setTab} identified={identified.size} />}
         {tab === 'scan' && <Scan onIdentified={onIdentified} />}
         {tab === 'catalog' && <Catalog identified={identified} />}
+        {tab === 'settings' && <Settings />}
       </View>
-      <TabBar active={tab} onChange={setTab} />
+      {/* o Início já é o menu: a barra só aparece nas outras telas */}
+      {tab !== 'home' && <TabBar active={tab} onChange={setTab} />}
     </View>
   );
 }
@@ -50,15 +58,26 @@ export default function App() {
   const [fontsLoaded, fontError] = useFonts({ VT323_400Regular });
   const ready = fontsLoaded || !!fontError; // se a fonte falhar, segue com a fonte do sistema
 
-  useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => undefined);
-  }, [ready]);
+  const [loading, setLoading] = useState(true);
+  const hideSystemSplash = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+
+  // Assim que a tela de carregamento sai, pede a única permissão que o app usa. Se a pessoa negar, a tela da câmera
+  // explica como liberar.
+  const onLoaded = useCallback(() => {
+    setLoading(false);
+    Camera.requestCameraPermissionsAsync().catch(() => undefined);
+  }, []);
 
   if (!ready) return null;
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <Shell />
+      <SettingsProvider>
+        <Shell />
+        {loading && <Loading onReady={hideSystemSplash} onDone={onLoaded} />}
+      </SettingsProvider>
     </SafeAreaProvider>
   );
 }

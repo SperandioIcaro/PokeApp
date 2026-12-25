@@ -48,6 +48,28 @@ export function ListIcon({ size = 22, color = '#FFFFFF' }: { size?: number; colo
   );
 }
 
+/** Engrenagem (Ajustes). */
+export function GearIcon({ size = 22, color = '#FFFFFF' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {[0, 45, 90, 135].map((a) => (
+        <Line key={a} x1={12} y1={1.5} x2={12} y2={22.5} stroke={color} strokeWidth={4} transform={`rotate(${a} 12 12)`} />
+      ))}
+      <Circle cx={12} cy={12} r={7.5} fill={color} />
+      <Circle cx={12} cy={12} r={3} fill="#050706" />
+    </Svg>
+  );
+}
+
+/** Funil (filtros do catálogo). */
+export function FilterIcon({ size = 22, color = '#FFFFFF', filled = false }: { size?: number; color?: string; filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 4h18l-7 9v7l-4-2v-5z" fill={filled ? color : 'none'} stroke={color} strokeWidth={2} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 /** Cubo (ícone do botão 3-D). */
 export function CubeIcon({ size = 20, color = '#FFFFFF' }: { size?: number; color?: string }) {
   return (

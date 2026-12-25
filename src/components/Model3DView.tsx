@@ -4,6 +4,7 @@ import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { model3DUrl } from '../api/models3d';
 import { Pokemon, prettyName } from '../api/pokeapi';
+import { createStyles, useAccent } from '../settings';
 import { colors } from '../theme';
 import Header from '../ui/Header';
 import MenuButton from '../ui/MenuButton';
@@ -40,8 +41,10 @@ type Status = 'loading' | 'ready' | 'error';
 
 /** Tela cheia de 3-D (sem Modal próprio, para poder ficar dentro da ficha). */
 export function Model3DView({ pokemon, onClose }: { pokemon: Pokemon; onClose: () => void }) {
+  const s = useStyles();
+  const accent = useAccent();
   const insets = useSafeAreaInsets();
-  const web = useRef<WebView>(null);
+  const web = useRef<WebView<object>>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [progress, setProgress] = useState(0);
   const [spin, setSpin] = useState(true);
@@ -67,13 +70,13 @@ export function Model3DView({ pokemon, onClose }: { pokemon: Pokemon; onClose: (
   };
 
   const right = status === 'ready' ? '<<PRONTO>>' : status === 'error' ? '<<ERRO>>' : `<<${Math.round(progress * 100)}%>>`;
-  const rightColor = status === 'error' ? colors.red : status === 'ready' ? colors.green : colors.amber;
+  const rightColor = status === 'error' ? colors.red : status === 'ready' ? accent.main : colors.amber;
 
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <Header title={`3-D ${prettyName(pokemon.name).toUpperCase()}`} right={right} rightColor={rightColor} />
       <View style={s.stage}>
-        <WebView
+        <WebView<object>
           ref={web}
           style={s.web}
           originWhitelist={['*']}
@@ -91,7 +94,7 @@ export function Model3DView({ pokemon, onClose }: { pokemon: Pokemon; onClose: (
         />
         {status !== 'ready' && (
           <View style={s.cover} pointerEvents="none">
-            <Txt size={26} color={status === 'error' ? colors.red : colors.green}>
+            <Txt size={26} color={status === 'error' ? colors.red : accent.main}>
               {status === 'error' ? 'NÃO FOI POSSÍVEL CARREGAR O MODELO 3D' : `CARREGANDO MODELO 3D ${Math.round(progress * 100)}%`}
             </Txt>
             {status === 'error' && (
@@ -128,9 +131,11 @@ export function Model3DView({ pokemon, onClose }: { pokemon: Pokemon; onClose: (
 }
 
 function Btn({ label, onPress, wide, on }: { label: string; onPress: () => void; wide?: boolean; on?: boolean }) {
+  const s = useStyles();
+  const accent = useAccent();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.btn, wide && s.btnWide, on && s.btnOn, pressed && s.btnPressed]}>
-      <Txt size={24} color={on ? colors.green : colors.textLight}>
+      <Txt size={24} color={on ? accent.main : colors.textLight}>
         {label}
       </Txt>
     </Pressable>
@@ -146,15 +151,17 @@ export default function Model3DModal({ pokemon, onClose }: { pokemon: Pokemon | 
   );
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.black },
-  stage: { flex: 1, backgroundColor: colors.black },
-  web: { flex: 1, backgroundColor: colors.black },
-  cover: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  controls: { padding: 10, gap: 10, backgroundColor: colors.grayDark, borderTopWidth: 3, borderTopColor: colors.grayLight },
-  row: { flexDirection: 'row', gap: 8 },
-  btn: { minWidth: 52, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, backgroundColor: colors.black, borderWidth: 2, borderColor: colors.greenMid },
-  btnWide: { flex: 1 },
-  btnOn: { borderColor: colors.green },
-  btnPressed: { backgroundColor: colors.greenDark },
-});
+const useStyles = createStyles((accent) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.black },
+    stage: { flex: 1, backgroundColor: colors.black },
+    web: { flex: 1, backgroundColor: colors.black },
+    cover: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 20 },
+    controls: { padding: 10, gap: 10, backgroundColor: colors.grayDark, borderTopWidth: 3, borderTopColor: colors.grayLight },
+    row: { flexDirection: 'row', gap: 8 },
+    btn: { minWidth: 52, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, backgroundColor: colors.black, borderWidth: 2, borderColor: accent.mid },
+    btnWide: { flex: 1 },
+    btnOn: { borderColor: accent.main },
+    btnPressed: { backgroundColor: accent.dark },
+  }),
+);

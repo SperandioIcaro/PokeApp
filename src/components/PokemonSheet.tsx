@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHas3D } from '../api/models3d';
 import { getDescription, Pokemon, prettyName } from '../api/pokeapi';
+import { createStyles, useAccent } from '../settings';
 import { colors, statLabels } from '../theme';
 import { GridPanel, Stripes } from '../ui/Backgrounds';
 import Badge3D from '../ui/Badge3D';
@@ -21,6 +22,8 @@ interface Props {
 
 /** Ficha em duas "telas" como no console. O Pokémon estoura a moldura, como se quisesse fugir. */
 export default function PokemonSheet({ pokemon, onClose }: Props) {
+  const s = useStyles();
+  const accent = useAccent();
   const insets = useSafeAreaInsets();
   const [desc, setDesc] = useState<string | null>(null);
   const [show3d, setShow3d] = useState(false);
@@ -78,7 +81,7 @@ export default function PokemonSheet({ pokemon, onClose }: Props) {
                 {prettyName(pokemon.name)}
               </Txt>
               {desc === null ? (
-                <ActivityIndicator color={colors.greenMid} style={{ alignSelf: 'flex-start', marginVertical: 8 }} />
+                <ActivityIndicator color={accent.mid} style={{ alignSelf: 'flex-start', marginVertical: 8 }} />
               ) : (
                 <Txt size={24} color={colors.textDark} style={s.desc}>
                   {desc}
@@ -106,9 +109,9 @@ export default function PokemonSheet({ pokemon, onClose }: Props) {
                 />
               </View>
               <View style={s.spriteWrap}>
-                <Stripes style={StyleSheet.absoluteFill} base={colors.black} stripe={colors.greenDark} gap={44} width={12} />
+                <Stripes style={StyleSheet.absoluteFill} base={colors.black} stripe={accent.dark} gap={44} width={12} />
                 <Animated.View style={[s.escapee, escape]} pointerEvents="none">
-                  <Image source={{ uri: pokemon.image }} style={s.escapeeImg} contentFit="contain" cachePolicy="memory-disk" />
+                  <Image source={{ uri: pokemon.image }} placeholder={{ uri: pokemon.thumb }} placeholderContentFit="contain" style={s.escapeeImg} contentFit="contain" cachePolicy="memory-disk" />
                 </Animated.View>
               </View>
             </View>
@@ -151,22 +154,24 @@ export default function PokemonSheet({ pokemon, onClose }: Props) {
   );
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.black },
-  scroll: { paddingBottom: 90 },
-  top: { margin: 10, padding: 14, paddingBottom: 50, borderWidth: 3, borderColor: colors.grayDark },
-  desc: { marginTop: 6, lineHeight: 24 },
-  bottom: { zIndex: 5, flexDirection: 'row', gap: 8, marginHorizontal: 10, marginTop: -40, padding: 8, backgroundColor: colors.gray, borderWidth: 3, borderColor: colors.grayDark },
-  table: { flex: 1, paddingTop: 36 },
-  spriteWrap: { flex: 1.1, minHeight: 210, borderWidth: 2, borderColor: colors.grayDark, marginTop: 36 },
-  escapee: { position: 'absolute', right: -16, top: -64, width: 210, height: 210 },
-  escapeeImg: { width: 210, height: 210 },
-  stats: { margin: 10, borderWidth: 3, borderColor: colors.grayDark, backgroundColor: colors.gray },
-  statsHead: { backgroundColor: colors.black, paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 2, borderColor: colors.green },
-  statRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 3 },
-  statLabel: { width: 78 },
-  statValue: { width: 36 },
-  track: { flex: 1, height: 12, backgroundColor: colors.paper, borderWidth: 2, borderColor: colors.black },
-  fill: { height: '100%', backgroundColor: colors.green },
-  fab: { position: 'absolute', right: 12, bottom: 18 },
-});
+const useStyles = createStyles((accent) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.black },
+    scroll: { paddingBottom: 90 },
+    top: { margin: 10, padding: 14, paddingBottom: 50, borderWidth: 3, borderColor: colors.grayDark },
+    desc: { marginTop: 6, lineHeight: 24 },
+    bottom: { zIndex: 5, flexDirection: 'row', gap: 8, marginHorizontal: 10, marginTop: -40, padding: 8, backgroundColor: colors.gray, borderWidth: 3, borderColor: colors.grayDark },
+    table: { flex: 1, paddingTop: 36 },
+    spriteWrap: { flex: 1.1, minHeight: 210, borderWidth: 2, borderColor: colors.grayDark, marginTop: 36 },
+    escapee: { position: 'absolute', right: -16, top: -64, width: 210, height: 210 },
+    escapeeImg: { width: 210, height: 210 },
+    stats: { margin: 10, borderWidth: 3, borderColor: colors.grayDark, backgroundColor: colors.gray },
+    statsHead: { backgroundColor: colors.black, paddingHorizontal: 10, paddingVertical: 4, borderBottomWidth: 2, borderColor: accent.main },
+    statRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 3 },
+    statLabel: { width: 78 },
+    statValue: { width: 36 },
+    track: { flex: 1, height: 12, backgroundColor: colors.paper, borderWidth: 2, borderColor: colors.black },
+    fill: { height: '100%', backgroundColor: accent.main },
+    fab: { position: 'absolute', right: 12, bottom: 18 },
+  }),
+);
